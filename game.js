@@ -1240,7 +1240,7 @@ function buildCards() {
     d.appendChild(cv);
     const nm = document.createElement('div'); nm.className = 'nm'; nm.innerHTML = c.name + '<br><span style="color:#9ab">' + c.role + '</span>'; d.appendChild(nm);
     const who = document.createElement('div'); who.className = 'who'; d.appendChild(who);
-    d.onclick = () => { selChar = i; audioInit(); sfx('swap'); if (NET.role === 'client' && NET.conn) NET.conn.send({ t: 'pick', char: i }); if (NET.role === 'host') { NET.lobby[0].char = i; broadcastLobby(); } renderLobby(); };
+    tap(d, () => { selChar = i; audioInit(); sfx('swap'); if (NET.role === 'client' && NET.conn) NET.conn.send({ t: 'pick', char: i }); if (NET.role === 'host') { NET.lobby[0].char = i; broadcastLobby(); } renderLobby(); });
     wrap.appendChild(d);
   });
 }
@@ -1269,7 +1269,7 @@ function renderLobby() {
   const bt = $('botToggle'); bt.innerHTML = '';
   for (let i = 0; i <= 4; i++) {
     const b = document.createElement('button'); b.className = 'btn small' + (NET.bots === i ? ' on' : ''); b.textContent = i;
-    b.onclick = () => { NET.bots = i; renderLobby(); if (NET.role === 'host') broadcastLobby(); };
+    tap(b, () => { NET.bots = i; renderLobby(); if (NET.role === 'host') broadcastLobby(); });
     bt.appendChild(b);
   }
   // online: só dá pra começar com 2 jogadores de verdade; enquanto isso fica procurando
@@ -1843,6 +1843,34 @@ function drawMenuBg(t, dt) {
 
 /* ===================== BOTÕES DOS MENUS ===================== */
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
+
+/* ---------- toque nos menus ----------
+   Em alguns celulares (e principalmente quando o jogo é aberto como app na tela inicial)
+   o navegador não transforma o toque em "click", e os botões ficavam mudos.
+   Aqui o botão responde ao dedo (pointerup em cima dele, sem ter arrastado) e também
+   ao click normal do mouse — com uma trava pra não disparar duas vezes. */
+function tap(el, fn) {
+  if (!el) return;
+  let pid = null, sx = 0, sy = 0, ultimo = -1e9;
+  const dispara = e => {
+    if (el.disabled) return;
+    ultimo = performance.now();
+    fn(e);
+  };
+  el.addEventListener('pointerdown', e => { pid = e.pointerId; sx = e.clientX; sy = e.clientY; }, { passive: true });
+  el.addEventListener('pointerup', e => {
+    if (pid !== e.pointerId) return;
+    pid = null;
+    if (Math.hypot(e.clientX - sx, e.clientY - sy) > 16) return; // foi rolagem, não toque
+    dispara(e);
+  });
+  el.addEventListener('pointercancel', () => { pid = null; }, { passive: true });
+  el.addEventListener('click', e => {
+    if (performance.now() - ultimo < 700) return; // o pointerup já tratou
+    dispara(e);
+  });
+}
+
 function initUI() {
   try {
     const n = localStorage.getItem('zq_name'); if (n) $('name').value = n;
@@ -1853,7 +1881,7 @@ function initUI() {
   } catch (e) { }
 
   // ---- abas ----
-  for (const b of document.querySelectorAll('#tabbar .tb')) b.onclick = () => openTab(b.dataset.tab);
+  for (const b of document.querySelectorAll('#tabbar .tb')) tap(b, () => openTab(b.dataset.tab));
 
   // ---- nome ----
   $('name').addEventListener('change', () => { save('zq_name', myName()); renderSoloBots(); });
@@ -1861,41 +1889,41 @@ function initUI() {
 
   // ---- aba Solo ----
   renderSoloBots();
-  $('bSolo').onclick = () => {
+  tap($('bSolo'), () => {
     audioInit(); stopQuick(); netReset();
     NET.role = 'solo'; NET.myPid = 1; save('zq_name', myName());
     showLobby();
-  };
+  });
 
   // ---- aba Online ----
-  $('bQuick').onclick = quickMatch;
-  $('bHost').onclick = () => { audioInit(); stopQuick(); hostCreate(false); };
-  $('bJoin').onclick = () => { audioInit(); stopQuick(); clientJoin($('joinCode').value); };
-  $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('bJoin').click(); });
+  tap($('bQuick'), quickMatch);
+  tap($('bHost'), () => { audioInit(); stopQuick(); hostCreate(false); });
+  tap($('bJoin'), () => { audioInit(); stopQuick(); clientJoin($('joinCode').value); });
+  $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') { audioInit(); stopQuick(); clientJoin($('joinCode').value); } });
 
   // ---- aba Opções ----
   renderOpts();
-  $('bFull').onclick = goFull;
-  $('bHelp').onclick = () => show('help');
-  $('bHelp2').onclick = () => show('help');
-  $('bHelpBack').onclick = () => show('menu');
+  tap($('bFull'), goFull);
+  tap($('bHelp'), () => show('help'));
+  tap($('bHelp2'), () => show('help'));
+  tap($('bHelpBack'), () => show('menu'));
   $('aboutBox').innerHTML = `Zumbi Quest · versão ${VERSION}<br>5 waves em 5 minutos, até 5 jogadores.<br>Aberto em: ${location.host || 'arquivo local'}<br>Controles: toque (celular) ou teclado + mouse (PC).<br>Atalho: M liga/desliga o som.`;
 
   // ---- lobby e fim de partida ----
-  $('bStart').onclick = () => {
+  tap($('bStart'), () => {
     save('zq_char', selChar); save('zq_name', myName()); save('zq_bots', NET.bots);
     if (NET.role === 'solo') NET.lobby = [];
     goFull(); startHostGame();
-  };
-  $('bBack').onclick = () => { stopQuick(); netReset(); show('menu'); };
-  $('bAgain').onclick = () => { startHostGame(); };
-  $('bMenu').onclick = () => leaveToMenu();
+  });
+  tap($('bBack'), () => { stopQuick(); netReset(); show('menu'); });
+  tap($('bAgain'), () => { startHostGame(); });
+  tap($('bMenu'), () => leaveToMenu());
 
   buildCards();
   buildCodex();
   srvUI();
 }
-const VERSION = '1.1';
+const VERSION = '1.2';
 
 function openTab(id) {
   for (const p of document.querySelectorAll('.panel')) p.classList.toggle('on', p.id === id);
@@ -1913,7 +1941,7 @@ function renderSoloBots() {
     const b = document.createElement('button');
     b.className = 'btn small' + (NET.bots === i ? ' on' : '');
     b.textContent = lab[i];
-    b.onclick = () => { NET.bots = i; save('zq_bots', i); renderSoloBots(); };
+    tap(b, () => { NET.bots = i; save('zq_bots', i); renderSoloBots(); });
     bt.appendChild(b);
   }
   $('soloTeam').innerHTML = NET.bots === 0
@@ -1929,7 +1957,7 @@ function renderOpts() {
       const b = document.createElement('button');
       b.className = 'btn small' + (on === v ? ' on' : '');
       b.textContent = t;
-      b.onclick = () => { cb(v); renderOpts(); };
+      tap(b, () => { cb(v); renderOpts(); });
       el.appendChild(b);
     });
   };

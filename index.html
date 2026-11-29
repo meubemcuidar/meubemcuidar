@@ -22,7 +22,7 @@ canvas#game{position:fixed;inset:0;width:100vw;height:100vh;image-rendering:pixe
 .win{background:linear-gradient(180deg,var(--win1),var(--win2));border:3px solid var(--line);border-radius:8px;box-shadow:0 0 0 2px #0008,inset 0 0 0 2px var(--line2),0 8px 30px #000a;padding:14px}
 h1{font-size:clamp(16px,4vw,32px);margin:0 0 4px;color:var(--hl);text-shadow:3px 3px 0 #7a1010,6px 6px 0 #0008;text-align:center;letter-spacing:1px}
 .sub{font-size:8px;text-align:center;color:#cfd6ff;line-height:1.7}
-.btn{display:block;width:100%;font:inherit;font-size:11px;color:#fff;background:linear-gradient(#3e54c8,#24328a);border:2px solid #fff;border-radius:6px;padding:11px 10px;margin:7px 0;cursor:pointer;text-shadow:1px 1px 0 #000;box-shadow:0 3px 0 #0a1040}
+.btn{display:block;width:100%;font:inherit;font-size:11px;color:#fff;background:linear-gradient(#3e54c8,#24328a);border:2px solid #fff;border-radius:6px;padding:11px 10px;margin:7px 0;cursor:pointer;text-shadow:1px 1px 0 #000;box-shadow:0 3px 0 #0a1040;touch-action:manipulation}
 .btn:active{transform:translateY(2px);box-shadow:0 1px 0 #0a1040}
 .btn.gold{background:linear-gradient(#e0a020,#9a5a08);color:#fff}
 .btn.red{background:linear-gradient(#c83a3a,#7a1818)}
@@ -36,14 +36,14 @@ label.lb{font-size:9px;color:#cfd6ff;display:block;margin:8px 0 4px}
 #menu{align-items:stretch;justify-content:center;padding:0}
 .appwrap{display:flex;flex-direction:column;width:min(560px,100vw);margin:0 auto;height:100%;background:linear-gradient(180deg,rgba(43,60,150,.92),rgba(10,15,45,.95));border-left:2px solid #8a9ae0;border-right:2px solid #8a9ae0}
 .apphead{flex:0 0 auto;padding:max(8px,env(safe-area-inset-top)) 12px 8px;border-bottom:2px solid #8a9ae0;background:linear-gradient(180deg,#2b3c96,#1a2568)}
-.appbody{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:10px 12px 12px;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.appbody{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:10px 12px calc(14px + env(safe-area-inset-bottom));touch-action:pan-y;-webkit-overflow-scrolling:touch}
 .panel{display:none}
 .panel.on{display:block;animation:fade .18s ease-out}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.tabbar{flex:0 0 auto;display:flex;border-top:2px solid #8a9ae0;background:#0a1040;padding-bottom:env(safe-area-inset-bottom)}
-.tabbar .tb{flex:1;font:inherit;font-size:7px;line-height:1.5;color:#9aa8e0;background:none;border:0;border-top:3px solid transparent;padding:8px 2px 9px;cursor:pointer}
+.tabbar{flex:0 0 auto;display:flex;border-bottom:2px solid #8a9ae0;background:#0a1040}
+.tabbar .tb{flex:1;font:inherit;font-size:7px;line-height:1.5;color:#9aa8e0;background:none;border:0;border-bottom:3px solid transparent;padding:8px 2px 7px;cursor:pointer;touch-action:manipulation}
 .tabbar .tb i{display:block;font-size:17px;font-style:normal;margin-bottom:3px;filter:grayscale(.6) brightness(.8)}
-.tabbar .tb.on{color:#ffe066;background:linear-gradient(180deg,#1d2a7a,#0a1040);border-top-color:#ffe066}
+.tabbar .tb.on{color:#ffe066;background:linear-gradient(0deg,#1d2a7a,#0a1040);border-bottom-color:#ffe066}
 .tabbar .tb.on i{filter:none}
 .namerow{display:flex;gap:6px;align-items:center;margin-top:7px}
 .namerow span{font-size:8px;color:#cfd6ff;flex:0 0 auto}
@@ -55,7 +55,7 @@ label.lb{font-size:9px;color:#cfd6ff;display:block;margin:8px 0 4px}
 
 /* ---------- cards de herói ---------- */
 .cards{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
-.card{flex:0 0 auto;width:86px;border:2px solid #8a9ae0;border-radius:6px;background:#0a1040;padding:4px;text-align:center;cursor:pointer;position:relative}
+.card{flex:0 0 auto;width:86px;border:2px solid #8a9ae0;border-radius:6px;background:#0a1040;padding:4px;text-align:center;cursor:pointer;position:relative;touch-action:manipulation}
 .card canvas{width:72px;height:80px;image-rendering:pixelated;display:block;margin:0 auto}
 .card .nm{font-size:7px;line-height:1.4;margin-top:2px}
 .card.sel{border-color:#ffe066;box-shadow:0 0 0 2px #ffe066,0 0 14px #ffe06688;background:#1d2a7a}
@@ -127,6 +127,13 @@ label.lb{font-size:9px;color:#cfd6ff;display:block;margin:8px 0 4px}
       </div>
     </div>
 
+    <div class="tabbar" id="tabbar">
+      <button class="tb on" data-tab="pSolo"><i>🎮</i>Solo</button>
+      <button class="tb" data-tab="pOnline"><i>🌐</i>Online</button>
+      <button class="tb" data-tab="pChars"><i>👥</i>Personagens</button>
+      <button class="tb" data-tab="pOpts"><i>⚙</i>Opções</button>
+    </div>
+
     <div class="appbody">
       <!-- ---------- SOLO ---------- -->
       <div class="panel on" id="pSolo">
@@ -190,14 +197,7 @@ label.lb{font-size:9px;color:#cfd6ff;display:block;margin:8px 0 4px}
       </div>
     </div>
 
-    <div class="status" id="menuStatus" style="padding:0 12px"></div>
-
-    <div class="tabbar" id="tabbar">
-      <button class="tb on" data-tab="pSolo"><i>🎮</i>Solo</button>
-      <button class="tb" data-tab="pOnline"><i>🌐</i>Online</button>
-      <button class="tb" data-tab="pChars"><i>👥</i>Personagens</button>
-      <button class="tb" data-tab="pOpts"><i>⚙</i>Opções</button>
-    </div>
+    <div class="status" id="menuStatus" style="padding:0 12px calc(4px + env(safe-area-inset-bottom))"></div>
   </div>
 </div>
 
