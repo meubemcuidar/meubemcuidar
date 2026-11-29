@@ -84,9 +84,15 @@ Conferir depois: `systemctl status zumbiquest` · `journalctl -u zumbiquest -f`
 
 **Controles**
 
-- Celular: lado esquerdo anda, analógico direito mira (empurre até o fim para atirar),
-  💥 atira com mira automática, 🔄 troca arma, 🔃 recarrega, 💊 cura, 💣 granada, ⭐ habilidade.
-- PC: WASD anda, mouse mira, clique atira, Q/E troca, R recarrega, H cura, G granada, Espaço habilidade.
+- Celular: lado esquerdo anda; analógico direito 🎯 mira **e** atira no mesmo controle
+  (encostou, atira; empurrou, mira pro lado; sem empurrar, mira automática);
+  🔄 troca arma, 🔃 recarrega, 💊 cura, 💣 granada, ⭐ habilidade, ⏸ pausa.
+- PC: WASD anda, mouse mira, clique atira, Q/E troca, R recarrega, H cura, G granada, Espaço habilidade, ESC pausa.
+
+Sua arma e sua munição aparecem no painel de cima, abaixo da barra de vida.
+
+**Documentação completa** (regras, heróis, inimigos, armas e como os mapas são
+gerados): [DOCUMENTACAO.md](DOCUMENTACAO.md)
 
 ## Como está montado
 

@@ -1311,13 +1311,13 @@ function layoutButtons() {
   const s = clamp(Math.min(W, H) / 380, .75, 1.35);
   const cx = W - 118 * s, cy = H - 112 * s, R = 128 * s;
   const at = deg => [cx + Math.cos(deg * Math.PI / 180) * R, cy + Math.sin(deg * Math.PI / 180) * R];
+  // o analógico da direita mira E atira (encostou, atira), então não há botão 💥 separado
   BTN = [
-    { id: 'aim', x: cx, y: cy, r: 56 * s },
-    { id: 'fire', ...xy(at(182)), r: 38 * s, icon: '💥', label: 'ATIRAR' },
-    { id: 'ab', ...xy(at(216)), r: 30 * s, icon: '⭐', label: 'HAB' },
-    { id: 'gren', ...xy(at(246)), r: 26 * s, icon: '💣', label: '' },
-    { id: 'med', ...xy(at(274)), r: 26 * s, icon: '💊', label: '' },
-    { id: 'sw', ...xy(at(302)), r: 26 * s, icon: '🔄', label: 'TROCA' },
+    { id: 'aim', x: cx, y: cy, r: 62 * s },
+    { id: 'ab', ...xy(at(189)), r: 30 * s, icon: '⭐', label: 'HAB' },
+    { id: 'gren', ...xy(at(221)), r: 27 * s, icon: '💣', label: '' },
+    { id: 'med', ...xy(at(252)), r: 27 * s, icon: '💊', label: '' },
+    { id: 'sw', ...xy(at(284)), r: 27 * s, icon: '🔄', label: 'TROCA' },
   ];
   BTN.push({ id: 'rl', x: W / 2 + 108 * s, y: H - 26 * s, r: 20 * s, icon: '🔃', label: '' });
   BTN.push({ id: 'pause', x: W - 30 * s, y: 30 * s, r: 23 * s, icon: '⏸', label: '' });
@@ -1350,8 +1350,7 @@ canvas.addEventListener('pointerdown', e => {
   for (const b of BTN) {
     if (b.id === 'aim') continue;
     if ((x - b.x) ** 2 + (y - b.y) ** 2 < (b.r * 1.25) ** 2) {
-      if (b.id === 'fire') TOUCH.fire = e.pointerId;
-      else if (b.id === 'pause') togglePause();
+      if (b.id === 'pause') togglePause();
       else { INP[b.id]++; b.pressT = .15; }
       if (navigator.vibrate) try { navigator.vibrate(8); } catch (_) { }
       return;
@@ -1407,14 +1406,14 @@ function gatherInput(me) {
   if (!me) return;
   const scr = worldToScreen(me.x, me.y - 4);
   if (TOUCH.aim) {
+    // encostou no analógico já atira; empurrando, mira pro lado que você empurrar.
+    // sem empurrar, a mira automática escolhe o zumbi mais perto.
     const a = BTN[0], dx = TOUCH.aim.x - a.x, dy = TOUCH.aim.y - a.y, l = Math.hypot(dx, dy) / a.r;
-    if (l > .2) { INP.aim = true; INP.aa = Math.atan2(dy, dx); if (l > .6) INP.fire = true; }
+    INP.fire = true;
+    if (l > .2) { INP.aim = true; INP.aa = Math.atan2(dy, dx); }
+    else { const z = autoAim(me); if (z) { INP.aim = true; INP.aa = Math.atan2(z.y - 4 - (me.y - 4), z.x - me.x); } }
   } else if (!isTouch || mouse.used) {
     if (mouse.used) { INP.aim = true; INP.aa = Math.atan2(mouse.y - scr.y, mouse.x - scr.x); INP.fire = mouse.down; }
-  }
-  if (TOUCH.fire != null) {
-    INP.fire = true;
-    if (!TOUCH.aim) { const z = autoAim(me); if (z) { INP.aim = true; INP.aa = Math.atan2(z.y - 4 - (me.y - 4), z.x - me.x); } }
   }
   if (keys.Space && false) INP.ab++;
 }
@@ -1696,17 +1695,30 @@ function drawHUD(v, me) {
   let y = 8;
   for (const p of v.p) {
     const r = roster.find(r => r.pid === p.id); if (!r) continue; const c = CHARS[r.char];
-    const bw = 118 * s, bh = 24 * s;
-    ctx.fillStyle = p.id === NET.myPid ? 'rgba(80,60,10,.75)' : 'rgba(15,20,60,.7)'; ctx.fillRect(padL, y, bw, bh);
-    ctx.strokeStyle = p.id === NET.myPid ? '#ffe066' : '#8a9ae0'; ctx.lineWidth = 1; ctx.strokeRect(padL + .5, y + .5, bw - 1, bh - 1);
-    const ph = bh - 4, pw = ph * 36 / 24;
+    const eu = p.id === NET.myPid;                       // o meu painel é maior: leva arma e munição
+    const bw = (eu ? 190 : 118) * s, bh = (eu ? 36 : 24) * s;
+    ctx.fillStyle = eu ? 'rgba(80,60,10,.78)' : 'rgba(15,20,60,.7)'; ctx.fillRect(padL, y, bw, bh);
+    ctx.strokeStyle = eu ? '#ffe066' : '#8a9ae0'; ctx.lineWidth = 1; ctx.strokeRect(padL + .5, y + .5, bw - 1, bh - 1);
+    const ph = 20 * s, pw = ph * 36 / 24;
     ctx.drawImage(SHEETS[c.key], 0, 0, 36, 24, padL + 2, y + 2, pw, ph);
     txt(r.name, padL + pw + 6, y + 9 * s, 6 * s, p.dead ? '#888' : '#fff');
+    if (eu && p.buff) txt('RAJADA!', padL + bw - 5 * s, y + 9 * s, 5.5 * s, '#ffd040', 'right');
     const hx = padL + pw + 6, hw = bw - pw - 12;
     ctx.fillStyle = '#000'; ctx.fillRect(hx, y + 13 * s, hw, 6 * s);
     if (p.dead) txt('MORTO', hx + 2, y + 19 * s, 5 * s, '#f55');
     else if (p.downed) { ctx.fillStyle = '#a02020'; ctx.fillRect(hx, y + 13 * s, hw * p.downT / 25, 6 * s); txt('CAÍDO ' + p.downT + 's', hx + 2, y + 19 * s, 5 * s, '#fff'); }
     else { ctx.fillStyle = p.hp / p.maxHp > .5 ? '#40d040' : p.hp / p.maxHp > .25 ? '#e0c030' : '#e03030'; ctx.fillRect(hx, y + 13 * s, hw * p.hp / p.maxHp, 6 * s); }
+    // minha arma da vez + munição + itens, logo abaixo da barra de vida
+    if (eu) {
+      const wd = WEAPONS[c.weapons[p.w]];
+      const vazio = wd.type === 'gun' && p.mag === 0 && p.rlp <= 0;
+      const mun = wd.type === 'melee' ? '∞' : p.rlp > 0 ? '↻ ' + p.rlp + '%' : p.mag + '/' + (p.res < 0 ? '∞' : p.res);
+      const nome = (wd.type === 'melee' ? '🗡 ' : '🔫 ') + wd.name;
+      txt(nome, padL + 5 * s, y + 30 * s, 6 * s, '#ffe066');
+      txt(mun, padL + 5 * s + (nome.length + 1) * 6 * s, y + 30 * s, 6 * s,
+        vazio ? (Math.floor(now * 3) % 2 ? '#ff5050' : '#fff') : p.rlp > 0 ? '#9fe' : '#fff');
+      txt('💊' + p.med + ' 💣' + p.gren, padL + bw - 5 * s, y + 30 * s, 6 * s, '#fff', 'right');
+    }
     y += bh + 3;
   }
   // abates + minimapa
@@ -1737,15 +1749,8 @@ function drawHUD(v, me) {
   if (ANN.length) { const a = ANN[0]; ctx.globalAlpha = clamp(a.t * 2, 0, 1); txt(a.txt, W / 2, H * .3, clamp(W / a.txt.length * .9, 7, 14 * s), a.col, 'center'); ctx.globalAlpha = 1; }
   // estado do jogador
   if (me) {
-    const r = roster.find(r => r.pid === me.id), c = CHARS[r.char], wk = c.weapons[me.w], wd = WEAPONS[wk];
-    // painel de arma
-    const px = isTouch ? W / 2 - 80 * s : W / 2 - 80 * s, py = H - 44 * s;
-    box(px, py, 160 * s, 38 * s);
-    txt(wd.name, px + 10 * s, py + 15 * s, 7 * s, '#ffe066');
-    const ammo = wd.type === 'melee' ? '∞' : me.rlp > 0 ? 'RECARREGANDO' : `${me.mag}/${me.res < 0 ? '∞' : me.res}`;
-    txt(ammo, px + 10 * s, py + 30 * s, 7 * s, me.mag === 0 && wd.type === 'gun' ? '#f66' : '#fff');
-    txt('💊' + me.med + ' 💣' + me.gren, px + 150 * s, py + 30 * s, 7 * s, '#fff', 'right');
-    if (me.buff) txt('RAJADA!', px + 150 * s, py + 15 * s, 6 * s, '#ffd040', 'right');
+    const r = roster.find(r => r.pid === me.id), c = CHARS[r.char];
+    // a arma e a munição ficam no painel de cima, junto da vida
     if (me.downed) {
       ctx.fillStyle = 'rgba(80,0,0,.35)'; ctx.fillRect(0, 0, W, H);
       txt('VOCÊ CAIU!', W / 2, H * .45, 16 * s, '#ff5050', 'center');
@@ -1779,16 +1784,16 @@ function drawTouch(me, c) {
       if (TOUCH.aim) { const dx = TOUCH.aim.x - b.x, dy = TOUCH.aim.y - b.y, l = Math.hypot(dx, dy), m = Math.min(l, b.r); kx = b.x + dx / (l || 1) * m; ky = b.y + dy / (l || 1) * m; }
       ctx.globalAlpha = .85; ctx.fillStyle = TOUCH.aim && INP.fire ? '#ff5050' : '#fff'; ctx.beginPath(); ctx.arc(kx, ky, b.r * .38, 0, 7); ctx.fill();
       ctx.globalAlpha = 1; ctx.font = `${b.r * .35}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🎯', kx, ky + 1); ctx.textBaseline = 'alphabetic';
-      ctx.globalAlpha = .6; txt('MIRAR', b.x, b.y + b.r + 11 * s, 6 * s, '#fff', 'center'); ctx.globalAlpha = 1;
+      ctx.globalAlpha = .6; txt('MIRAR E ATIRAR', b.x, b.y + b.r + 11 * s, 6 * s, '#fff', 'center'); ctx.globalAlpha = 1;
       continue;
     }
-    const pressed = (b.id === 'fire' && TOUCH.fire != null) || b.pressT > 0;
+    const pressed = b.pressT > 0;
     let dis = false, cnt = null, cdTxt = null;
     if (b.id === 'med') { cnt = me.med; dis = me.med <= 0; }
     if (b.id === 'gren') { cnt = me.gren; dis = me.gren <= 0; }
     if (b.id === 'ab') { dis = me.abT > 0; if (dis) cdTxt = me.abT + ''; }
     ctx.globalAlpha = dis ? .35 : .75;
-    ctx.fillStyle = pressed ? '#ffe066' : b.id === 'fire' ? '#a02020' : b.id === 'ab' ? '#7a5a10' : '#1a2a7a';
+    ctx.fillStyle = pressed ? '#ffe066' : b.id === 'ab' ? '#7a5a10' : '#1a2a7a';
     ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (pressed ? .92 : 1), 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
     ctx.globalAlpha = dis ? .5 : 1;
     ctx.font = `${b.r * .8}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(b.icon, b.x, b.y + 1); ctx.textBaseline = 'alphabetic';
@@ -1959,7 +1964,7 @@ function initUI() {
   buildCodex();
   srvUI();
 }
-const VERSION = '1.3';
+const VERSION = '1.4';
 
 function openTab(id) {
   for (const p of document.querySelectorAll('.panel')) p.classList.toggle('on', p.id === id);
