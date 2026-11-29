@@ -1,0 +1,5 @@
+# Caddy: coloca o jogo em HTTPS automático (precisa de um domínio apontando pro IP da VPS)
+# Troque jogo.seudominio.com pelo seu domínio.
+jogo.seudominio.com {
+	reverse_proxy 127.0.0.1:8080
+}

@@ -1,0 +1,16 @@
+# systemd: mantém o servidor do jogo ligado na VPS (e religa se cair ou reiniciar)
+# Instalar: sudo cp deploy/zumbiquest.service /etc/systemd/system/ && sudo systemctl enable --now zumbiquest
+[Unit]
+Description=Zumbi Quest (servidor do jogo)
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/zumbiquest/server
+ExecStart=/usr/bin/node server.js
+Environment=PORT=8080
+Environment=HOST=127.0.0.1
+Restart=always
+User=www-data
+
+[Install]
+WantedBy=multi-user.target
