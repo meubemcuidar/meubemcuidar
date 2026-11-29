@@ -39,7 +39,17 @@ Mande o link `https://....trycloudflare.com` que aparecer.
 
 ## Deixar no ar 24h numa VPS da AWS
 
-Numa EC2 com Ubuntu ou Debian, dentro da pasta do projeto:
+De um PC, com um comando só (passo a passo em [deploy/MIGRAR-PARA-AWS.md](deploy/MIGRAR-PARA-AWS.md)):
+
+```powershell
+.\deploy\migrar.ps1 -Ip 54.12.34.56 -Chave C:\caminho\minha.pem
+```
+
+```bash
+./deploy/migrar.sh 54.12.34.56 -k ~/chaves/minha.pem
+```
+
+Ou, já dentro da EC2 (Ubuntu/Debian), na pasta do projeto:
 
 ```
 sudo bash deploy/aws-install.sh                   # http://IP-DA-VPS:8080
