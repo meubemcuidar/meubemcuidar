@@ -1320,7 +1320,7 @@ function layoutButtons() {
     { id: 'sw', ...xy(at(302)), r: 26 * s, icon: '🔄', label: 'TROCA' },
   ];
   BTN.push({ id: 'rl', x: W / 2 + 108 * s, y: H - 26 * s, r: 20 * s, icon: '🔃', label: '' });
-  BTN.push({ id: 'pause', x: W - 26 * s, y: 26 * s, r: 18 * s, icon: '⏸', label: '' });
+  BTN.push({ id: 'pause', x: W - 30 * s, y: 30 * s, r: 23 * s, icon: '⏸', label: '' });
   BTN.scale = s;
 }
 function xy(a) { return { x: a[0], y: a[1] }; }
@@ -1375,9 +1375,27 @@ function endPtr(e) {
 canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
 function hitBtn(x, y, id) { const b = BTN.find(b => b.id === id); return b && (x - b.x) ** 2 + (y - b.y) ** 2 < (b.r * 1.25) ** 2; }
 let paused = false;
+/* ---------- menu de pausa (botão ⏸ no canto, ou ESC) ---------- */
+let quitArmed = false;
 function togglePause() {
-  if (NET.role !== 'solo') { ANN.push({ txt: 'Online não dá pra pausar!', col: '#ff9', t: 1.5 }); return; }
-  paused = !paused;
+  if ($('pause').classList.contains('on')) closePause(); else openPause();
+}
+function openPause() {
+  if (mode !== 'game') return;
+  // no solo dá pra parar o jogo de verdade; online a partida é dos outros também
+  paused = NET.role === 'solo';
+  $('pauseSub').innerHTML = paused
+    ? 'Jogo parado. Ninguém mexe enquanto isso.'
+    : 'Partida online: o jogo <b style="color:#ff9">continua rodando</b> com este menu aberto.';
+  quitArmed = false;
+  $('bQuit').textContent = '◀ Sair para a tela inicial';
+  $('pauseStatus').textContent = '';
+  renderOpts();
+  show('pause');
+}
+function closePause() {
+  paused = false;
+  show('');
 }
 function gatherInput(me) {
   let mx = 0, my = 0;
@@ -1904,9 +1922,27 @@ function initUI() {
   // ---- aba Opções ----
   renderOpts();
   tap($('bFull'), goFull);
-  tap($('bHelp'), () => show('help'));
-  tap($('bHelp2'), () => show('help'));
-  tap($('bHelpBack'), () => show('menu'));
+  tap($('bHelp'), () => { helpFrom = 'menu'; show('help'); });
+  tap($('bHelp2'), () => { helpFrom = 'menu'; show('help'); });
+  tap($('bHelpBack'), () => show(helpFrom));
+
+  // ---- menu de pausa ----
+  tap($('bResume'), closePause);
+  tap($('bPauseFull'), goFull);
+  tap($('bPauseHelp'), () => { helpFrom = 'pause'; show('help'); });
+  tap($('bQuit'), () => {
+    if (!quitArmed) {
+      quitArmed = true;
+      $('bQuit').textContent = '⚠ Sair mesmo? Toque de novo';
+      $('pauseStatus').textContent = NET.role === 'host' && NET.lobby.length > 1
+        ? 'Isso encerra a partida pros outros também.'
+        : 'Você perde esta partida.';
+      return;
+    }
+    paused = false;
+    sairTelaCheia();
+    leaveToMenu();
+  });
   $('aboutBox').innerHTML = `Zumbi Quest · versão ${VERSION}<br>5 waves em 5 minutos, até 5 jogadores.<br>Aberto em: ${location.host || 'arquivo local'}<br>Controles: toque (celular) ou teclado + mouse (PC).<br>Atalho: M liga/desliga o som.`;
 
   // ---- lobby e fim de partida ----
@@ -1917,13 +1953,13 @@ function initUI() {
   });
   tap($('bBack'), () => { stopQuick(); netReset(); show('menu'); });
   tap($('bAgain'), () => { startHostGame(); });
-  tap($('bMenu'), () => leaveToMenu());
+  tap($('bMenu'), () => { sairTelaCheia(); leaveToMenu(); });
 
   buildCards();
   buildCodex();
   srvUI();
 }
-const VERSION = '1.2';
+const VERSION = '1.3';
 
 function openTab(id) {
   for (const p of document.querySelectorAll('.panel')) p.classList.toggle('on', p.id === id);
@@ -1961,8 +1997,13 @@ function renderOpts() {
       el.appendChild(b);
     });
   };
-  mk('optSound', !muted, '🔊 Ligado', '🔇 Desligado', v => { muted = !v; save('zq_sound', v ? '1' : '0'); if (v) audioInit(); });
-  mk('optVib', OPT.vib, '📳 Ligada', '✖ Desligada', v => { OPT.vib = v; save('zq_vib', v ? '1' : '0'); if (v && navigator.vibrate) try { navigator.vibrate(20); } catch (_) { } });
+  const som = v => { muted = !v; save('zq_sound', v ? '1' : '0'); if (v) audioInit(); };
+  const vib = v => { OPT.vib = v; save('zq_vib', v ? '1' : '0'); if (v && navigator.vibrate) try { navigator.vibrate(20); } catch (_) { } };
+  // os mesmos controles aparecem na aba Opções e no menu de pausa
+  for (const [bs, bv] of [['optSound', 'optVib'], ['pauseSound', 'pauseVib']]) {
+    mk(bs, !muted, '🔊 Ligado', '🔇 Desligado', som);
+    mk(bv, OPT.vib, '📳 Ligada', '✖ Desligada', vib);
+  }
 }
 
 /* ---------- status do servidor ---------- */
@@ -2064,6 +2105,10 @@ function drawCodexSprites() {
     if (!sheet) continue;
     g.drawImage(sheet, 0, 0, 36, 40, 0, 0, 54, 60);
   }
+}
+let helpFrom = 'menu';
+function sairTelaCheia() {
+  try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => { }); } catch (e) { }
 }
 function goFull() {
   const el = document.documentElement;

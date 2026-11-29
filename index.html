@@ -109,6 +109,9 @@ label.lb{font-size:9px;color:#cfd6ff;display:block;margin:8px 0 4px}
 #end h1{font-size:clamp(20px,5vw,36px)}
 .score{font-size:8px;line-height:2;text-align:left;margin:10px 0;background:#0a104088;border:2px solid #8a9ae0;border-radius:6px;padding:8px}
 #rotate{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000d;z-index:50;text-align:center;font-size:11px;line-height:2;padding:20px}
+/* a pausa e a ajuda ficam acima do aviso de girar o celular, senão não dá pra sair deitado */
+#pause,#help{z-index:60}
+#pause .win{max-height:94vh;overflow:auto}
 @media (orientation:portrait) and (pointer:coarse){body.ingame #rotate{display:flex}}
 </style>
 </head>
@@ -229,6 +232,23 @@ label.lb{font-size:9px;color:#cfd6ff;display:block;margin:8px 0 4px}
         <div class="status" id="lobStatus"></div>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- ===================== PAUSA (durante a partida) ===================== -->
+<div id="pause" class="screen">
+  <div class="win" style="width:min(420px,94vw)">
+    <h1 style="font-size:16px">PAUSA</h1>
+    <div class="sub" id="pauseSub"></div>
+    <button class="btn gold" id="bResume">▶ Continuar jogando</button>
+    <label class="lb">Som e música</label>
+    <div class="toggle" id="pauseSound"></div>
+    <label class="lb">Vibração</label>
+    <div class="toggle" id="pauseVib"></div>
+    <button class="btn small" id="bPauseFull">⛶ Tela cheia</button>
+    <button class="btn small" id="bPauseHelp">❓ Como jogar</button>
+    <button class="btn red" id="bQuit">◀ Sair para a tela inicial</button>
+    <div class="status" id="pauseStatus"></div>
   </div>
 </div>
 
