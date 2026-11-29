@@ -22,6 +22,11 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
+export DEBIAN_FRONTEND=noninteractive
+echo "==> 0/6 Pacotes básicos"
+apt-get update -y
+apt-get install -y curl ca-certificates gnupg
+
 echo "==> 1/6 Node.js 18+"
 NODE_MAJOR=0
 if command -v node >/dev/null 2>&1; then
