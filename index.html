@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101a4a">
+<meta name="description" content="Zumbi Quest: sobreviva a 5 waves de zumbis em 5 minutos, solo com bots ou online com até 5 jogadores.">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Zumbi Quest</title>
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
@@ -15,25 +17,43 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);overflow:hidden;font-family:"Press Start 2P",monospace;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas#game{position:fixed;inset:0;width:100vw;height:100vh;image-rendering:pixelated;display:block}
-.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:radial-gradient(ellipse at center,rgba(20,30,80,.55),rgba(5,8,20,.92));overflow:auto;touch-action:pan-y}
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:radial-gradient(ellipse at center,rgba(20,30,80,.55),rgba(5,8,20,.92));overflow:auto;touch-action:pan-y}
 .screen.on{display:flex}
 .win{background:linear-gradient(180deg,var(--win1),var(--win2));border:3px solid var(--line);border-radius:8px;box-shadow:0 0 0 2px #0008,inset 0 0 0 2px var(--line2),0 8px 30px #000a;padding:14px}
-h1{font-size:clamp(18px,4.2vw,34px);margin:0 0 4px;color:var(--hl);text-shadow:3px 3px 0 #7a1010,6px 6px 0 #0008;text-align:center;letter-spacing:1px}
-.sub{font-size:9px;text-align:center;color:#cfd6ff;margin-bottom:14px;line-height:1.6}
+h1{font-size:clamp(16px,4vw,32px);margin:0 0 4px;color:var(--hl);text-shadow:3px 3px 0 #7a1010,6px 6px 0 #0008;text-align:center;letter-spacing:1px}
+.sub{font-size:8px;text-align:center;color:#cfd6ff;line-height:1.7}
 .btn{display:block;width:100%;font:inherit;font-size:11px;color:#fff;background:linear-gradient(#3e54c8,#24328a);border:2px solid #fff;border-radius:6px;padding:11px 10px;margin:7px 0;cursor:pointer;text-shadow:1px 1px 0 #000;box-shadow:0 3px 0 #0a1040}
 .btn:active{transform:translateY(2px);box-shadow:0 1px 0 #0a1040}
 .btn.gold{background:linear-gradient(#e0a020,#9a5a08);color:#fff}
 .btn.red{background:linear-gradient(#c83a3a,#7a1818)}
 .btn.small{font-size:9px;padding:8px 6px;margin:4px 0}
-.btn:disabled{opacity:.45}
+.btn:disabled{opacity:.4;box-shadow:0 3px 0 #0a1040;transform:none}
 input.txt{font:inherit;font-size:12px;width:100%;padding:10px;border:2px solid #fff;border-radius:6px;background:#0a1040;color:#ffe066;text-transform:uppercase;outline:none}
 label.lb{font-size:9px;color:#cfd6ff;display:block;margin:8px 0 4px}
 .row{display:flex;gap:8px;align-items:center}
-#menu .win{width:min(420px,96vw)}
-#lobby .win{width:min(980px,98vw);max-height:96vh;overflow:auto}
-.lob{display:flex;gap:12px;flex-wrap:wrap}
-.lob .left{flex:2 1 420px;min-width:0}
-.lob .right{flex:1 1 220px;min-width:200px}
+
+/* ---------- app shell com abas ---------- */
+#menu{align-items:stretch;justify-content:center;padding:0}
+.appwrap{display:flex;flex-direction:column;width:min(560px,100vw);margin:0 auto;height:100%;background:linear-gradient(180deg,rgba(43,60,150,.92),rgba(10,15,45,.95));border-left:2px solid #8a9ae0;border-right:2px solid #8a9ae0}
+.apphead{flex:0 0 auto;padding:max(8px,env(safe-area-inset-top)) 12px 8px;border-bottom:2px solid #8a9ae0;background:linear-gradient(180deg,#2b3c96,#1a2568)}
+.appbody{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:10px 12px 12px;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.panel{display:none}
+.panel.on{display:block;animation:fade .18s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.tabbar{flex:0 0 auto;display:flex;border-top:2px solid #8a9ae0;background:#0a1040;padding-bottom:env(safe-area-inset-bottom)}
+.tabbar .tb{flex:1;font:inherit;font-size:7px;line-height:1.5;color:#9aa8e0;background:none;border:0;border-top:3px solid transparent;padding:8px 2px 9px;cursor:pointer}
+.tabbar .tb i{display:block;font-size:17px;font-style:normal;margin-bottom:3px;filter:grayscale(.6) brightness(.8)}
+.tabbar .tb.on{color:#ffe066;background:linear-gradient(180deg,#1d2a7a,#0a1040);border-top-color:#ffe066}
+.tabbar .tb.on i{filter:none}
+.namerow{display:flex;gap:6px;align-items:center;margin-top:7px}
+.namerow span{font-size:8px;color:#cfd6ff;flex:0 0 auto}
+.namerow input{font-size:11px;padding:7px}
+.sect{font-size:9px;color:#ffe066;margin:14px 0 6px;border-bottom:1px dashed #8a9ae0;padding-bottom:4px}
+.sect:first-child{margin-top:2px}
+.note{font-size:7px;color:#9aa8e0;line-height:1.9;margin:6px 0}
+.pill{display:inline-block;font-size:7px;padding:3px 6px;border:1px solid #8a9ae0;border-radius:10px;color:#cfd6ff;margin:0 4px 4px 0}
+
+/* ---------- cards de herói ---------- */
 .cards{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
 .card{flex:0 0 auto;width:86px;border:2px solid #8a9ae0;border-radius:6px;background:#0a1040;padding:4px;text-align:center;cursor:pointer;position:relative}
 .card canvas{width:72px;height:80px;image-rendering:pixelated;display:block;margin:0 auto}
@@ -46,9 +66,43 @@ label.lb{font-size:9px;color:#cfd6ff;display:block;margin:8px 0 4px}
 .stat span{width:78px}
 .bar{flex:1;height:8px;background:#000a;border:1px solid #fff8;border-radius:2px;overflow:hidden}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,#4cd04c,#c8f060)}
+.bar.red i{background:linear-gradient(90deg,#d04c4c,#f0a060)}
+
+/* ---------- fichas (personagens e inimigos) ---------- */
+.fich{display:flex;gap:8px;background:#0a104088;border:2px solid #8a9ae0;border-radius:6px;padding:8px;margin:6px 0}
+.fich.boss{border-color:#e05050;background:#2a0a1288}
+.fich .pic{flex:0 0 auto;width:54px}
+.fich .pic canvas{width:54px;height:60px;image-rendering:pixelated;display:block;background:#05081a;border:1px solid #8a9ae066;border-radius:4px}
+.fich .pic .tag{font-size:6px;color:#9aa8e0;text-align:center;margin-top:3px;line-height:1.4}
+.fich .inf{flex:1 1 auto;min-width:0;font-size:7px;line-height:1.9}
+.fich .inf h3{font-size:9px;color:#ffe066;margin:0 0 4px}
+.fich .inf h3 em{font-style:normal;font-size:7px;color:#9aa8e0}
+.fich.boss .inf h3{color:#ff8080}
+.wv{display:flex;gap:8px;align-items:flex-start;font-size:7px;line-height:1.9;background:#0a104088;border:2px solid #8a9ae0;border-left-width:6px;border-radius:6px;padding:7px 8px;margin:5px 0}
+.wv b{color:#ffe066;flex:0 0 auto}
+.wv.w5{border-left-color:#e05050}
+.wv.w4{border-left-color:#e08030}
+.wv.w3{border-left-color:#e0c030}
+.wv.w2{border-left-color:#80c040}
+.wv.w1{border-left-color:#40a060}
+
+/* ---------- lobby / salas ---------- */
+#lobby .win{width:min(980px,98vw);max-height:96vh;overflow:auto}
+.lob{display:flex;gap:12px;flex-wrap:wrap}
+.lob .left{flex:2 1 420px;min-width:0}
+.lob .right{flex:1 1 220px;min-width:200px}
 .code{font-size:22px;color:#ffe066;text-align:center;letter-spacing:6px;margin:6px 0;text-shadow:2px 2px 0 #000}
 .plist{font-size:8px;line-height:1.9;background:#0a104088;border:2px solid #8a9ae0;border-radius:6px;padding:6px;min-height:60px;margin:6px 0}
 .status{font-size:8px;color:#9fe;margin:6px 0;line-height:1.6;min-height:12px}
+.search{font-size:8px;color:#9fe;line-height:1.8;background:#0a104088;border:2px solid #8a9ae0;border-radius:6px;padding:7px;margin:6px 0;display:none}
+.search.on{display:block}
+.search .dots i{display:inline-block;width:7px;height:7px;margin-right:3px;border-radius:50%;background:#ffe066;animation:bl 1.2s infinite}
+.search .dots i:nth-child(2){animation-delay:.2s}
+.search .dots i:nth-child(3){animation-delay:.4s}
+@keyframes bl{0%,100%{opacity:.2}50%{opacity:1}}
+.toggle{display:flex;gap:4px}
+.toggle button{flex:1}
+.toggle button.on{background:linear-gradient(#e0a020,#9a5a08)}
 .help{font-size:8px;line-height:2;max-width:640px}
 .help b{color:#ffe066}
 #end .win{width:min(520px,96vw);text-align:center}
@@ -56,34 +110,98 @@ label.lb{font-size:9px;color:#cfd6ff;display:block;margin:8px 0 4px}
 .score{font-size:8px;line-height:2;text-align:left;margin:10px 0;background:#0a104088;border:2px solid #8a9ae0;border-radius:6px;padding:8px}
 #rotate{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000d;z-index:50;text-align:center;font-size:11px;line-height:2;padding:20px}
 @media (orientation:portrait) and (pointer:coarse){body.ingame #rotate{display:flex}}
-.toggle{display:flex;gap:4px}
-.toggle button{flex:1}
-.toggle button.on{background:linear-gradient(#e0a020,#9a5a08)}
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
 
+<!-- ===================== APP (abas) ===================== -->
 <div id="menu" class="screen on">
-  <div class="win">
-    <h1>ZUMBI QUEST</h1>
-    <div class="sub">Sobreviva 5 minutos à horda!<br>Até 5 jogadores online</div>
-    <label class="lb">Seu nome</label>
-    <input id="name" class="txt" maxlength="10" placeholder="HEROI">
-    <button class="btn gold" id="bSolo">▶ Jogar Solo (com bots)</button>
-    <button class="btn" id="bHost">🌐 Criar Sala Online</button>
-    <div class="row">
-      <input id="joinCode" class="txt" maxlength="5" placeholder="CÓDIGO" style="flex:1">
-      <button class="btn" id="bJoin" style="width:auto;flex:0 0 auto">Entrar</button>
+  <div class="appwrap">
+    <div class="apphead">
+      <h1>ZUMBI QUEST</h1>
+      <div class="sub">5 waves · 5 minutos · até 5 jogadores</div>
+      <div class="namerow">
+        <span>Nome:</span>
+        <input id="name" class="txt" maxlength="10" placeholder="HEROI">
+      </div>
     </div>
-    <div class="row">
-      <button class="btn small" id="bHelp">❓ Como jogar</button>
-      <button class="btn small" id="bFull">⛶ Tela cheia</button>
+
+    <div class="appbody">
+      <!-- ---------- SOLO ---------- -->
+      <div class="panel on" id="pSolo">
+        <div class="sect">Jogar solo</div>
+        <div class="note">Você contra a horda. Escolha quantos aliados controlados pelo computador entram com você — de nenhum até o time completo de 5.</div>
+        <label class="lb">Bots aliados</label>
+        <div class="toggle" id="soloBots"></div>
+        <div class="note" id="soloTeam"></div>
+        <button class="btn gold" id="bSolo">▶ JOGAR SOLO</button>
+        <div class="sect">A partida</div>
+        <div class="note">
+          ⏱ 5 minutos no total<br>
+          🧟 5 waves, uma mais forte que a outra<br>
+          ☠ A Abominação chega na wave 5<br>
+          🏆 Sobreviva até o cronômetro zerar
+        </div>
+        <button class="btn small" id="bHelp">❓ Como jogar</button>
+      </div>
+
+      <!-- ---------- ONLINE ---------- -->
+      <div class="panel" id="pOnline">
+        <div class="sect">Multiplayer</div>
+        <div class="note">A partida só começa com <b style="color:#ffe066">2 jogadores ou mais</b>. Na partida rápida o jogo fica procurando gente sozinho até alguém aparecer.</div>
+        <button class="btn gold" id="bQuick">⚡ PARTIDA RÁPIDA</button>
+        <div class="search" id="quickBox">
+          <div class="dots"><i></i><i></i><i></i> <span id="quickStatus">Procurando jogadores...</span></div>
+        </div>
+        <button class="btn" id="bHost">🌐 CRIAR SALA PRIVADA</button>
+        <label class="lb">Entrar com código</label>
+        <div class="row">
+          <input id="joinCode" class="txt" maxlength="5" placeholder="CÓDIGO" style="flex:1">
+          <button class="btn" id="bJoin" style="width:auto;flex:0 0 auto;margin:0">Entrar</button>
+        </div>
+        <div class="sect">Servidor</div>
+        <div class="note" id="srvStatus">Verificando...</div>
+      </div>
+
+      <!-- ---------- PERSONAGENS ---------- -->
+      <div class="panel" id="pChars">
+        <div class="sect">Heróis</div>
+        <div id="codexHeroes"></div>
+        <div class="sect">Inimigos</div>
+        <div id="codexZombies"></div>
+        <div class="sect">Armas</div>
+        <div id="codexWeapons"></div>
+        <div class="sect">As 5 waves</div>
+        <div id="codexWaves"></div>
+      </div>
+
+      <!-- ---------- OPÇÕES ---------- -->
+      <div class="panel" id="pOpts">
+        <div class="sect">Opções</div>
+        <label class="lb">Som e música</label>
+        <div class="toggle" id="optSound"></div>
+        <label class="lb">Vibração (celular)</label>
+        <div class="toggle" id="optVib"></div>
+        <button class="btn small" id="bFull">⛶ Tela cheia</button>
+        <button class="btn small" id="bHelp2">❓ Como jogar</button>
+        <div class="sect">Sobre</div>
+        <div class="note" id="aboutBox"></div>
+      </div>
     </div>
-    <div class="status" id="menuStatus"></div>
+
+    <div class="status" id="menuStatus" style="padding:0 12px"></div>
+
+    <div class="tabbar" id="tabbar">
+      <button class="tb on" data-tab="pSolo"><i>🎮</i>Solo</button>
+      <button class="tb" data-tab="pOnline"><i>🌐</i>Online</button>
+      <button class="tb" data-tab="pChars"><i>👥</i>Personagens</button>
+      <button class="tb" data-tab="pOpts"><i>⚙</i>Opções</button>
+    </div>
   </div>
 </div>
 
+<!-- ===================== LOBBY ===================== -->
 <div id="lobby" class="screen">
   <div class="win">
     <div class="lob">
@@ -98,6 +216,9 @@ label.lb{font-size:9px;color:#cfd6ff;display:block;margin:8px 0 4px}
           <div class="code" id="roomCode">----</div>
           <div style="font-size:7px;text-align:center;color:#cfd6ff;line-height:1.6">Passe o código pros amigos digitarem em "Entrar"</div>
         </div>
+        <div class="search" id="lobSearch">
+          <div class="dots"><i></i><i></i><i></i> <span id="lobSearchTxt">Procurando jogadores...</span></div>
+        </div>
         <div class="plist" id="plist"></div>
         <div id="botBox">
           <label class="lb">Bots aliados (completam o time)</label>
@@ -111,10 +232,11 @@ label.lb{font-size:9px;color:#cfd6ff;display:block;margin:8px 0 4px}
   </div>
 </div>
 
+<!-- ===================== AJUDA ===================== -->
 <div id="help" class="screen">
   <div class="win help">
     <h1 style="font-size:16px">COMO JOGAR</h1>
-    <b>Objetivo:</b> sobreviver 5 minutos. Os zumbis chegam em ondas cada vez maiores. Aos 4:00 vem a ABOMINAÇÃO.<br>
+    <b>Objetivo:</b> sobreviver 5 minutos. São 5 waves de 1 minuto, cada uma mais forte. Na wave 5 chega a ABOMINAÇÃO.<br>
     <b>Celular:</b> lado esquerdo da tela = andar. Analógico direito = mirar (empurre até o fim para atirar). 💥 = atirar com mira automática. 🔄 troca de arma, 🔃 recarrega, 💊 cura, 💣 granada, ⭐ habilidade especial.<br>
     <b>PC:</b> WASD anda, mouse mira, clique atira, Q/E troca, R recarrega, H cura, G granada, Espaço habilidade.<br>
     <b>Caído:</b> com 0 de vida você cai. Um aliado parado do seu lado por 3s te levanta. Se todos caírem, acabou!<br>
@@ -123,6 +245,7 @@ label.lb{font-size:9px;color:#cfd6ff;display:block;margin:8px 0 4px}
   </div>
 </div>
 
+<!-- ===================== FIM ===================== -->
 <div id="end" class="screen">
   <div class="win">
     <h1 id="endTitle">VITÓRIA!</h1>

@@ -70,6 +70,17 @@ const ZTYPES = [
 ];
 const PICK = ['med', 'gren', 'ammo'];
 
+/* 5 waves dentro dos 5 minutos: 1 minuto cada, cada uma mais forte que a anterior.
+   w = chance de cada tipo [zumbi, corredor, brutamonte]; burst = horda que entra junto com a wave. */
+const WAVE_COUNT = 5, WAVE_TIME = GAME_TIME / WAVE_COUNT;
+const WAVES = [
+  { name: 'Os Primeiros', desc: 'Zumbis lentos chegando aos poucos.', interval: 2.2, batch: 1, w: [1, 0, 0], burst: 4, hpm: 1.0, boss: false },
+  { name: 'Corredores', desc: 'Entram os corredores: fracos, mas rápidos.', interval: 1.7, batch: 1, w: [.68, .32, 0], burst: 7, hpm: 1.1, boss: false },
+  { name: 'Brutamontes', desc: 'Zumbis grandes que aguentam muito tiro.', interval: 1.3, batch: 1, w: [.55, .33, .12], burst: 10, hpm: 1.2, boss: false },
+  { name: 'O Cerco', desc: 'Horda vindo de todos os lados sem parar.', interval: 1.0, batch: 2, w: [.44, .38, .18], burst: 13, hpm: 1.35, boss: false },
+  { name: 'Abominação', desc: 'O chefão entra junto com a horda final.', interval: .85, batch: 2, w: [.4, .36, .24], burst: 16, hpm: 1.5, boss: true },
+];
+
 /* ===================== MAPA ===================== */
 const TG = 0, TD = 1, TR = 2, TF = 3, TW = 4, TRF = 5, TT = 6, TWA = 7, TC = 8, TCAR = 9, TFE = 10, TBR = 11;
 const SOLIDT = [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1];
@@ -434,6 +445,7 @@ function splat(g, x, y, r, a = .6) {
 
 /* ===================== ÁUDIO ===================== */
 let AC = null, master = null, noiseBuf = null, muted = false;
+const OPT = { vib: true }; // opções do jogador (aba Opções)
 function audioInit() {
   if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
   try {
@@ -505,7 +517,7 @@ function newSim(seed, roster) {
   MAP = genMap(seed);
   S = {
     seed, t: 0, state: 'play', nid: 1, players: [], zombies: [], bullets: [], grenades: [], pickups: [], turrets: [],
-    fxL: [], fxN: [], spawnT: 3, hordeT: 60, bossDone: false, supplyT: 35, flowT: 0, flow: null, botFlowT: 0, botFlow: null, kills: 0, groanT: 2,
+    fxL: [], fxN: [], spawnT: 3, wave: -1, supplyT: 35, flowT: 0, flow: null, botFlowT: 0, botFlow: null, kills: 0, groanT: 2,
     n: roster.length,
   };
   roster.forEach((r, i) => S.players.push(makePlayer(r, MAP.starts[i % 5])));
@@ -585,24 +597,16 @@ function leader() {
   return S.players.find(alive) || null;
 }
 function director(dt) {
-  const t = S.t, n = S.n, maxZ = 50 + 12 * n;
-  S.spawnT -= dt; S.hordeT -= dt; S.supplyT -= dt; S.groanT -= dt;
+  const n = S.n, maxZ = 34 + 9 * n;
+  // a wave troca a cada minuto: 5 waves nos 5 minutos de partida
+  const wi = Math.min(WAVE_COUNT - 1, Math.floor(S.t / WAVE_TIME));
+  if (wi !== S.wave) { S.wave = wi; startWave(wi, maxZ); }
+  const wv = WAVES[S.wave];
+  S.spawnT -= dt; S.supplyT -= dt; S.groanT -= dt;
   if (S.groanT <= 0 && S.zombies.length) { S.groanT = rnd(1.5, 3.5); const z = S.zombies[Math.random() * S.zombies.length | 0]; fx(['g', z.x | 0, z.y | 0]); }
   if (S.spawnT <= 0) {
-    const interval = Math.max(.45, 2.4 - t / GAME_TIME * 1.9) / (.65 + .35 * n);
-    S.spawnT = interval;
-    const batch = 1 + Math.floor(t / 75);
-    for (let i = 0; i < batch && S.zombies.length < maxZ; i++) spawnZombie(pickType(t));
-  }
-  if (S.hordeT <= 0) {
-    S.hordeT = 60; announce('⚠ HORDA SE APROXIMANDO! ⚠', '#ff6060'); fx(['al']);
-    const cnt = 8 + 4 * n + Math.floor(t / 60) * 2, sp = MAP.spawns[Math.random() * MAP.spawns.length | 0];
-    for (let i = 0; i < cnt && S.zombies.length < maxZ + 20; i++) spawnZombie(pickType(t), sp);
-  }
-  if (!S.bossDone && t >= 240) {
-    S.bossDone = true; announce('☠ A ABOMINAÇÃO CHEGOU! ☠', '#ff4040'); fx(['al']);
-    spawnZombie(3);
-    if (n >= 3) spawnZombie(2); if (n >= 4) spawnZombie(2);
+    S.spawnT = Math.max(.3, wv.interval / (.5 + .3 * n));
+    for (let i = 0; i < wv.batch && S.zombies.length < maxZ; i++) spawnZombie(pickType());
   }
   if (S.supplyT <= 0) {
     S.supplyT = 40; const ld = S.players.filter(alive);
@@ -618,10 +622,23 @@ function director(dt) {
     }
   }
 }
-function pickType(t) {
-  const r = Math.random();
-  if (t > 110 && r < Math.min(.11, .04 + (t - 110) / 1800)) return 2;
-  if (t > 40 && r < .3 + Math.min(.15, (t - 40) / 1500)) return 1;
+function startWave(i, maxZ) {
+  const wv = WAVES[i], n = S.n;
+  announce('⚠ WAVE ' + (i + 1) + '/' + WAVE_COUNT + ' — ' + wv.name.toUpperCase() + ' ⚠', i >= 3 ? '#ff4040' : '#ff6060');
+  fx(['al']);
+  const cnt = wv.burst + 3 * (n - 1), sp = MAP.spawns[Math.random() * MAP.spawns.length | 0];
+  for (let k = 0; k < cnt && S.zombies.length < maxZ + 25; k++) spawnZombie(pickType(), Math.random() < .7 ? sp : null);
+  if (wv.boss) {
+    announce('☠ A ABOMINAÇÃO CHEGOU! ☠', '#ff4040');
+    spawnZombie(3);
+    if (n >= 3) spawnZombie(2);
+    if (n >= 4) spawnZombie(2);
+  }
+}
+function pickType() {
+  const w = WAVES[Math.max(0, S.wave)].w;
+  let r = Math.random();
+  for (let i = 0; i < w.length; i++) { if (r < w[i]) return i; r -= w[i]; }
   return 0;
 }
 function spawnZombie(type, at) {
@@ -638,7 +655,7 @@ function spawnZombie(type, at) {
     }
   }
   if (!pos) return;
-  const zt = ZTYPES[type], hpm = 1 + .2 * (S.n - 1) + S.t / GAME_TIME * .4;
+  const zt = ZTYPES[type], hpm = (1 + .2 * (S.n - 1)) * WAVES[Math.max(0, S.wave)].hpm;
   const z = { id: S.nid++, type, x: pos.x, y: pos.y, hp: zt.hp * hpm, maxHp: zt.hp * hpm, spd: zt.spd * rnd(.85, 1.15), r: zt.r, cr: zt.cr, dmg: zt.dmg, atk: 0, kx: 0, ky: 0, dir: 0, fl: 0, sw: 0, v: Math.random() * 5 | 0, stuck: 0 };
   if (hitsCircle(z.x, z.y, z.cr)) { z.x = pos.x; z.y = pos.y; if (hitsCircle(z.x, z.y, z.cr)) return; }
   S.zombies.push(z);
@@ -943,7 +960,7 @@ function buildFlowCached(x, y) {
 /* ---------- snapshot ---------- */
 function makeSnap() {
   return {
-    t: 's', tm: Math.round(S.t * 100) / 100, st: S.state, k: S.kills,
+    t: 's', tm: Math.round(S.t * 100) / 100, st: S.state, k: S.kills, wv: S.wave,
     p: S.players.map(p => {
       const W = p.weapons[p.w], wd = WEAPONS[W.k];
       const fl = (p.moving ? 1 : 0) | (p.downed ? 2 : 0) | (p.dead ? 4 : 0) | (p.hurtT > 0 ? 8 : 0) | (p.inv > 0 && !p.downed ? 16 : 0) | (p.buff > 0 ? 32 : 0) | (p.dashT > 0 ? 64 : 0);
@@ -958,7 +975,7 @@ function makeSnap() {
 }
 function decodeSnap(s) {
   return {
-    tm: s.tm, st: s.st, k: s.k,
+    tm: s.tm, st: s.st, k: s.k, wv: s.wv | 0,
     p: s.p.map(a => ({ id: a[0], x: a[1], y: a[2], aim: a[3] / 100, moving: !!(a[4] & 1), downed: !!(a[4] & 2), dead: !!(a[4] & 4), hurt: !!(a[4] & 8), inv: !!(a[4] & 16), buff: !!(a[4] & 32), dash: !!(a[4] & 64), hp: a[5], maxHp: a[6], w: a[7], mag: a[8], res: a[9], rlp: a[10], med: a[11], gren: a[12], abT: a[13], kills: a[14], atk: a[15] / 100, downT: a[16], rev: a[17], bot: !!a[18] })),
     z: s.z.map(a => ({ id: a[0], x: a[1], y: a[2], type: a[3], hp: a[4], dir: a[5], fl: a[6] & 1, sw: a[6] & 2, v: a[7] })),
     b: s.b.map(a => ({ id: a[0], x: a[1], y: a[2], a: a[3] / 100, kind: a[4] })),
@@ -970,15 +987,16 @@ function decodeSnap(s) {
 
 /* ===================== REDE (PeerJS / WebRTC) ===================== */
 const PREFIX = 'zumbiquest5m-';
-const NET = { role: 'solo', peer: null, conns: [], conn: null, myPid: 1, code: '', lobby: [], bots: 4, inGame: false, snaps: [], sendT: 0, roster: [] };
+const NET = { role: 'solo', peer: null, conns: [], conn: null, myPid: 1, code: '', lobby: [], bots: 4, inGame: false, snaps: [], sendT: 0, roster: [], pub: true, quick: false, quickT: 0 };
+const MIN_ONLINE = 2; // multiplayer só começa com 2 jogadores de verdade
 function peerOpts() {
   const q = new URLSearchParams(location.search), o = { debug: 1 };
   if (q.get('peerhost')) { o.host = q.get('peerhost'); o.port = +(q.get('peerport') || 9000); o.path = q.get('peerpath') || '/'; o.secure = q.get('peersecure') === '1'; }
   return o;
 }
 // Servidor próprio (VPS/PC): se o jogo foi aberto pelo server/server.js, usa WebSocket em vez de PeerJS
-let RELAY = false;
-fetch('zq-server', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { RELAY = !!(j && j.relay); }).catch(() => { });
+let RELAY = false, SRV = null;
+fetch('zq-server', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { RELAY = !!(j && j.relay); SRV = j; srvUI(); }).catch(() => { srvUI(); });
 function relayOpen() { return new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + location.pathname.replace(/[^/]*$/, '') + 'ws'); }
 function rsend(ws, m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
 function acceptConn(conn) {
@@ -986,16 +1004,17 @@ function acceptConn(conn) {
   if (NET.lobby.length >= 5) { conn.send({ t: 'deny', r: 'Sala cheia' }); setTimeout(() => conn.close(), 500); return; }
   NET.conns.push(conn);
 }
-function hostCreateRelay() {
-  netReset(); NET.role = 'host'; NET.code = randCode();
+function hostCreateRelay(pub) {
+  const q = NET.quick;
+  netReset(); NET.role = 'host'; NET.code = randCode(); NET.pub = pub !== false; NET.quick = q;
   NET.lobby = [{ pid: 1, name: myName(), char: selChar, conn: null }];
   showLobby(); $('lobStatus').textContent = 'Criando sala...';
   const ws = relayOpen(); NET.relay = ws; const byCid = new Map();
-  ws.onopen = () => rsend(ws, { op: 'host', code: NET.code });
+  ws.onopen = () => rsend(ws, { op: 'host', code: NET.code, pub: NET.pub });
   ws.onmessage = e => {
     let m; try { m = JSON.parse(e.data); } catch (_) { return; }
     if (m.op === 'hosted') { $('lobStatus').textContent = 'Sala pronta! Esperando amigos...'; renderLobby(); }
-    else if (m.op === 'taken') { NET.code = randCode(); $('roomCode').textContent = NET.code; rsend(ws, { op: 'host', code: NET.code }); }
+    else if (m.op === 'taken') { NET.code = randCode(); $('roomCode').textContent = NET.code; rsend(ws, { op: 'host', code: NET.code, pub: NET.pub }); }
     else if (m.op === 'peer') {
       const c = { cid: m.cid, open: true, send: d => rsend(ws, { op: 'd', cid: m.cid, d }), close: () => { c.open = false; rsend(ws, { op: 'kick', cid: m.cid }); } };
       byCid.set(m.cid, c); acceptConn(c);
@@ -1005,15 +1024,17 @@ function hostCreateRelay() {
   ws.onclose = () => { if (NET.relay === ws) $('lobStatus').textContent = 'Conexão com o servidor caiu. Volte e crie a sala de novo.'; };
 }
 function clientJoinRelay(code) {
-  netReset(); NET.role = 'client'; NET.code = code; NET.myPid = 0;
+  const q = NET.quick;
+  netReset(); NET.role = 'client'; NET.code = code; NET.myPid = 0; NET.quick = q;
   $('menuStatus').textContent = 'Conectando na sala ' + code + '...';
   const ws = relayOpen(); NET.relay = ws;
   ws.onopen = () => rsend(ws, { op: 'join', code });
   ws.onmessage = e => {
     let m; try { m = JSON.parse(e.data); } catch (_) { return; }
     if (m.op === 'joined') { NET.conn = { open: true, send: d => rsend(ws, { op: 'd', d }), close: () => ws.close() }; NET.conn.send({ t: 'hello', name: myName(), char: selChar }); }
-    else if (m.op === 'nf') { $('menuStatus').textContent = 'Sala ' + code + ' não encontrada. Confere o código?'; netReset(); }
-    else if (m.op === 'full') { $('menuStatus').textContent = 'Sala cheia.'; netReset(); }
+    else if (m.op === 'nf') { $('menuStatus').textContent = NET.quick ? '' : 'Sala ' + code + ' não encontrada. Confere o código?'; netReset(); }
+    else if (m.op === 'busy') { $('menuStatus').textContent = NET.quick ? '' : 'Essa sala já começou a partida.'; netReset(); }
+    else if (m.op === 'full') { $('menuStatus').textContent = NET.quick ? '' : 'Sala cheia.'; netReset(); }
     else if (m.op === 'd') clientData(m.d);
     else if (m.op === 'closed') { if (NET.role === 'client') leaveToMenu('O host fechou a sala.'); }
   };
@@ -1027,10 +1048,59 @@ function netReset() {
   Object.assign(NET, { role: 'solo', peer: null, conns: [], conn: null, myPid: 1, code: '', lobby: [], inGame: false, snaps: [] });
 }
 function randCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 4; i++) s += A[Math.random() * A.length | 0]; return s; }
-function hostCreate() {
-  if (RELAY) return hostCreateRelay();
+
+/* ---------- avisa o servidor quantos estão na sala (pra Partida Rápida achar) ---------- */
+function sendMeta() {
+  if (NET.role !== 'host' || !NET.relay) return;
+  rsend(NET.relay, { op: 'meta', n: NET.lobby.length, started: !!NET.inGame, pub: !!NET.pub });
+}
+
+/* ---------- PARTIDA RÁPIDA: procura sala aberta; se não achar, abre uma e continua procurando ---------- */
+function setQuick(txt, on) {
+  const b = $('quickBox'); if (!b) return;
+  b.classList.toggle('on', on !== false);
+  $('quickStatus').textContent = txt;
+}
+function stopQuick() {
+  NET.quick = false;
+  if (NET.quickT) { clearInterval(NET.quickT); NET.quickT = 0; }
+  const b = $('quickBox'); if (b) b.classList.remove('on');
+}
+function quickMatch() {
+  if (!RELAY) { $('menuStatus').textContent = 'A partida rápida precisa do servidor do jogo. Use "Criar sala privada" e passe o código.'; return; }
+  audioInit(); stopQuick(); netReset();
+  NET.quick = true;
+  setQuick('Procurando jogadores...', true);
+  quickTick();
+  NET.quickT = setInterval(quickTick, 3000);
+}
+function quickTick() {
+  if (!NET.quick) return;
+  fetch('zq-rooms', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => {
+    if (!NET.quick) return;
+    if (!j) { setQuick('Servidor não respondeu. Tentando de novo...'); return; }
+    const list = (j.rooms || []).filter(r => r.code !== NET.code);
+    if (NET.role === 'client') { stopQuick(); return; }
+    if (NET.role === 'host') {
+      if (NET.lobby.length >= MIN_ONLINE) { stopQuick(); return; }
+      // dois jogadores procurando ao mesmo tempo acabariam em salas separadas:
+      // quem tem o código "maior" desiste da sua e entra na do outro
+      const other = list.find(r => r.players > NET.lobby.length || (r.players >= 1 && r.code < NET.code));
+      if (other) { setQuick('Achei a sala ' + other.code + '. Entrando...'); clientJoinRelay(other.code); return; }
+      setQuick('Sala ' + NET.code + ' aberta. Esperando alguém entrar (' + NET.lobby.length + '/' + MIN_ONLINE + ')...');
+      $('lobSearchTxt').textContent = 'Procurando jogadores... (' + NET.lobby.length + '/' + MIN_ONLINE + ')';
+      return;
+    }
+    if (list.length) { setQuick('Entrando na sala ' + list[0].code + '...'); clientJoinRelay(list[0].code); return; }
+    setQuick('Ninguém online agora. Abrindo uma sala e esperando...');
+    hostCreateRelay(true);
+  }).catch(() => { if (NET.quick) setQuick('Sem conexão com o servidor. Tentando de novo...'); });
+}
+
+function hostCreate(pub) {
+  if (RELAY) return hostCreateRelay(pub);
   if (typeof Peer === 'undefined') { $('menuStatus').textContent = 'Erro: biblioteca de rede não carregou.'; return; }
-  netReset(); NET.role = 'host'; NET.code = randCode();
+  netReset(); NET.role = 'host'; NET.code = randCode(); NET.pub = pub !== false;
   NET.lobby = [{ pid: 1, name: myName(), char: selChar, conn: null }];
   showLobby();
   $('lobStatus').textContent = 'Criando sala...';
@@ -1073,7 +1143,7 @@ function hostDrop(conn) {
   renderLobby(); broadcastLobby();
 }
 function broadcast(m) { if (NET.relay && NET.role === 'host') { rsend(NET.relay, { op: 'b', d: m }); return; } for (const c of NET.conns) if (c.open) { try { c.send(m); } catch (e) { } } }
-function broadcastLobby() { broadcast({ t: 'lobby', list: NET.lobby.map(l => ({ pid: l.pid, name: l.name, char: l.char })), bots: NET.bots }); }
+function broadcastLobby() { broadcast({ t: 'lobby', list: NET.lobby.map(l => ({ pid: l.pid, name: l.name, char: l.char })), bots: NET.bots }); sendMeta(); }
 function clientJoin(code) {
   if (!RELAY && typeof Peer === 'undefined') { $('menuStatus').textContent = 'Erro: biblioteca de rede não carregou.'; return; }
   code = code.toUpperCase().trim(); if (code.length < 4) { $('menuStatus').textContent = 'Digite o código da sala (4 letras).'; return; }
@@ -1123,7 +1193,8 @@ function startHostGame() {
   newSim(seed, roster);
   paintMap(MAP);
   NET.myPid = 1; NET.inGame = true;
-  if (NET.role === 'host') broadcast({ t: 'start', seed, roster });
+  stopQuick();
+  if (NET.role === 'host') { broadcast({ t: 'start', seed, roster }); sendMeta(); }
   enterGame();
 }
 function startClientGame(d) {
@@ -1138,11 +1209,11 @@ function enterGame() {
   INP.fire = false; INP.aim = false;
   const me = roster.find(r => r.pid === NET.myPid);
   if (me) { CAM.x = MAP.starts[0].x; CAM.y = MAP.starts[0].y; }
-  ANN.push({ txt: 'SOBREVIVA 5 MINUTOS!', col: '#ffe066', t: 3.5 });
+  ANN.push({ txt: 'SOBREVIVA 5 WAVES / 5 MINUTOS!', col: '#ffe066', t: 3.5 });
   audioInit();
 }
 function leaveToMenu(msg) {
-  netReset(); mode = 'menu'; S = null; VIEW = null; document.body.classList.remove('ingame');
+  stopQuick(); netReset(); mode = 'menu'; S = null; VIEW = null; document.body.classList.remove('ingame');
   show('menu'); $('menuStatus').textContent = msg || '';
 }
 function showEnd(win) {
@@ -1201,6 +1272,15 @@ function renderLobby() {
     b.onclick = () => { NET.bots = i; renderLobby(); if (NET.role === 'host') broadcastLobby(); };
     bt.appendChild(b);
   }
+  // online: só dá pra começar com 2 jogadores de verdade; enquanto isso fica procurando
+  const waiting = NET.role === 'host' && NET.lobby.length < MIN_ONLINE;
+  $('lobSearch').classList.toggle('on', waiting || (NET.role === 'client' && NET.lobby.length < MIN_ONLINE));
+  if (waiting) $('lobSearchTxt').textContent = `Esperando mais ${MIN_ONLINE - NET.lobby.length} jogador(es)... (${NET.lobby.length}/${MIN_ONLINE})`;
+  else if (NET.role === 'client') $('lobSearchTxt').textContent = `Esperando o time encher (${NET.lobby.length}/${MIN_ONLINE})...`;
+  const bs = $('bStart');
+  bs.disabled = waiting;
+  bs.textContent = waiting ? '⏳ ESPERANDO JOGADORES' : '▶ COMEÇAR';
+  if (NET.role === 'host') sendMeta();
 }
 function animCards(t) {
   if (!$('lobby').classList.contains('on')) return;
@@ -1358,7 +1438,7 @@ function handleFx(e) {
     sfx('zdie', e[1], e[2]);
     if (e[3] === 3) { shakeIf(e[1], e[2], 14); ANN.push({ txt: 'ABOMINAÇÃO DERROTADA!', col: '#80ff80', t: 3 }); }
   } else if (k === 'h') {
-    if (e[1] === NET.myPid) { shake = Math.max(shake, 5); hurtFlash = .3; sfx('hurt'); if (navigator.vibrate) try { navigator.vibrate(30); } catch (_) { } }
+    if (e[1] === NET.myPid) { shake = Math.max(shake, 5); hurtFlash = .3; sfx('hurt'); if (OPT.vib && navigator.vibrate) try { navigator.vibrate(30); } catch (_) { } }
     for (let i = 0; i < 4; i++) addPart(e[2], e[3] - 8, rnd(-100, 100), rnd(-100, 100), .4, '#c01818', 2);
   } else if (k === 'hl') {
     for (let i = 0; i < 14; i++) addPart(e[1] + rnd(-16, 16), e[2] + rnd(-10, 10), rnd(-10, 10), rnd(-80, -30), rnd(.5, 1), i % 2 ? '#60ff60' : '#c0ffc0', 4, 1);
@@ -1584,11 +1664,16 @@ function drawHUD(v, me) {
   const s = BTN.scale || 1, now = performance.now() / 1000;
   const padL = Math.max(8, (window.visualViewport ? 0 : 0) + 8);
   // timer
-  const left = GAME_TIME - v.tm, tw = 150 * s;
-  box(W / 2 - tw / 2, 6, tw, 40 * s);
-  txt(fmtTime(left), W / 2, 6 + 22 * s, 14 * s, left < 30 ? (Math.floor(now * 2) % 2 ? '#80ff80' : '#fff') : '#ffe066', 'center');
-  ctx.fillStyle = '#000'; ctx.fillRect(W / 2 - tw / 2 + 10, 6 + 29 * s, tw - 20, 5 * s);
-  ctx.fillStyle = '#e04040'; ctx.fillRect(W / 2 - tw / 2 + 10, 6 + 29 * s, (tw - 20) * clamp(v.tm / GAME_TIME, 0, 1), 5 * s);
+  const left = GAME_TIME - v.tm, tw = 150 * s, wi = clamp(v.wv | 0, 0, WAVE_COUNT - 1);
+  box(W / 2 - tw / 2, 6, tw, 52 * s);
+  txt(fmtTime(left), W / 2, 6 + 20 * s, 14 * s, left < 30 ? (Math.floor(now * 2) % 2 ? '#80ff80' : '#fff') : '#ffe066', 'center');
+  // barra do tempo dividida nas 5 waves
+  const bx = W / 2 - tw / 2 + 10, bw = tw - 20, by = 6 + 27 * s;
+  ctx.fillStyle = '#000'; ctx.fillRect(bx, by, bw, 5 * s);
+  ctx.fillStyle = '#e04040'; ctx.fillRect(bx, by, bw * clamp(v.tm / GAME_TIME, 0, 1), 5 * s);
+  ctx.fillStyle = '#0a1040';
+  for (let i = 1; i < WAVE_COUNT; i++) ctx.fillRect(Math.round(bx + bw * i / WAVE_COUNT) - 1, by, 2, 5 * s);
+  txt('WAVE ' + (wi + 1) + '/' + WAVE_COUNT + ' ' + WAVES[wi].name.toUpperCase(), W / 2, 6 + 43 * s, 7 * s, wi >= 3 ? '#ff8080' : '#cfd6ff', 'center');
   // grupo
   let y = 8;
   for (const p of v.p) {
@@ -1757,25 +1842,200 @@ function drawMenuBg(t, dt) {
 }
 
 /* ===================== BOTÕES DOS MENUS ===================== */
+const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } };
 function initUI() {
-  try { const n = localStorage.getItem('zq_name'); if (n) $('name').value = n; const c = localStorage.getItem('zq_char'); if (c) selChar = +c || 0; } catch (e) { }
-  $('name').addEventListener('change', () => { try { localStorage.setItem('zq_name', myName()); } catch (e) { } });
-  $('bSolo').onclick = () => { audioInit(); netReset(); NET.role = 'solo'; NET.bots = 4; NET.myPid = 1; showLobby(); };
-  $('bHost').onclick = () => { audioInit(); NET.bots = 0; hostCreate(); };
-  $('bJoin').onclick = () => { audioInit(); clientJoin($('joinCode').value); };
+  try {
+    const n = localStorage.getItem('zq_name'); if (n) $('name').value = n;
+    const c = localStorage.getItem('zq_char'); if (c !== null) selChar = clamp(+c || 0, 0, CHARS.length - 1);
+    const b = localStorage.getItem('zq_bots'); if (b !== null) NET.bots = clamp(+b | 0, 0, 4);
+    muted = localStorage.getItem('zq_sound') === '0';
+    OPT.vib = localStorage.getItem('zq_vib') !== '0';
+  } catch (e) { }
+
+  // ---- abas ----
+  for (const b of document.querySelectorAll('#tabbar .tb')) b.onclick = () => openTab(b.dataset.tab);
+
+  // ---- nome ----
+  $('name').addEventListener('change', () => { save('zq_name', myName()); renderSoloBots(); });
+  $('name').addEventListener('input', () => { if ($('lobby').classList.contains('on')) renderLobby(); });
+
+  // ---- aba Solo ----
+  renderSoloBots();
+  $('bSolo').onclick = () => {
+    audioInit(); stopQuick(); netReset();
+    NET.role = 'solo'; NET.myPid = 1; save('zq_name', myName());
+    showLobby();
+  };
+
+  // ---- aba Online ----
+  $('bQuick').onclick = quickMatch;
+  $('bHost').onclick = () => { audioInit(); stopQuick(); hostCreate(false); };
+  $('bJoin').onclick = () => { audioInit(); stopQuick(); clientJoin($('joinCode').value); };
   $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('bJoin').click(); });
-  $('bHelp').onclick = () => show('help');
-  $('bHelpBack').onclick = () => show('menu');
+
+  // ---- aba Opções ----
+  renderOpts();
   $('bFull').onclick = goFull;
+  $('bHelp').onclick = () => show('help');
+  $('bHelp2').onclick = () => show('help');
+  $('bHelpBack').onclick = () => show('menu');
+  $('aboutBox').innerHTML = `Zumbi Quest · versão ${VERSION}<br>5 waves em 5 minutos, até 5 jogadores.<br>Aberto em: ${location.host || 'arquivo local'}<br>Controles: toque (celular) ou teclado + mouse (PC).<br>Atalho: M liga/desliga o som.`;
+
+  // ---- lobby e fim de partida ----
   $('bStart').onclick = () => {
-    try { localStorage.setItem('zq_char', selChar); localStorage.setItem('zq_name', myName()); } catch (e) { }
+    save('zq_char', selChar); save('zq_name', myName()); save('zq_bots', NET.bots);
     if (NET.role === 'solo') NET.lobby = [];
     goFull(); startHostGame();
   };
-  $('bBack').onclick = () => { netReset(); show('menu'); };
+  $('bBack').onclick = () => { stopQuick(); netReset(); show('menu'); };
   $('bAgain').onclick = () => { startHostGame(); };
   $('bMenu').onclick = () => leaveToMenu();
+
   buildCards();
+  buildCodex();
+  srvUI();
+}
+const VERSION = '1.1';
+
+function openTab(id) {
+  for (const p of document.querySelectorAll('.panel')) p.classList.toggle('on', p.id === id);
+  for (const b of document.querySelectorAll('#tabbar .tb')) b.classList.toggle('on', b.dataset.tab === id);
+  $('menuStatus').textContent = '';
+  if (id === 'pChars') drawCodexSprites();
+}
+
+/* ---------- aba Solo: quantos bots ---------- */
+function renderSoloBots() {
+  const bt = $('soloBots'); if (!bt) return;
+  bt.innerHTML = '';
+  const lab = ['Nenhum', '1', '2', '3', '4'];
+  for (let i = 0; i <= 4; i++) {
+    const b = document.createElement('button');
+    b.className = 'btn small' + (NET.bots === i ? ' on' : '');
+    b.textContent = lab[i];
+    b.onclick = () => { NET.bots = i; save('zq_bots', i); renderSoloBots(); };
+    bt.appendChild(b);
+  }
+  $('soloTeam').innerHTML = NET.bots === 0
+    ? `Time: só <b style="color:#ffe066">${myName()}</b> (1/5) — modo difícil!`
+    : `Time: <b style="color:#ffe066">${myName()}</b> + ${NET.bots} bot(s) = ${NET.bots + 1}/5${NET.bots === 4 ? ' (time completo)' : ''}`;
+}
+
+/* ---------- aba Opções ---------- */
+function renderOpts() {
+  const mk = (box, on, onLab, offLab, cb) => {
+    const el = $(box); if (!el) return; el.innerHTML = '';
+    [[true, onLab], [false, offLab]].forEach(([v, t]) => {
+      const b = document.createElement('button');
+      b.className = 'btn small' + (on === v ? ' on' : '');
+      b.textContent = t;
+      b.onclick = () => { cb(v); renderOpts(); };
+      el.appendChild(b);
+    });
+  };
+  mk('optSound', !muted, '🔊 Ligado', '🔇 Desligado', v => { muted = !v; save('zq_sound', v ? '1' : '0'); if (v) audioInit(); });
+  mk('optVib', OPT.vib, '📳 Ligada', '✖ Desligada', v => { OPT.vib = v; save('zq_vib', v ? '1' : '0'); if (v && navigator.vibrate) try { navigator.vibrate(20); } catch (_) { } });
+}
+
+/* ---------- status do servidor ---------- */
+function srvUI() {
+  const el = $('srvStatus'); if (!el) return;
+  if (RELAY) {
+    el.innerHTML = `✅ Servidor do jogo conectado<br>Endereço: ${location.host}<br>Salas abertas agora: ${SRV && SRV.rooms != null ? SRV.rooms : 0}<br>Partida rápida e salas funcionam no 4G.`;
+  } else {
+    el.innerHTML = `⚠ Sem o servidor do jogo (aberto como arquivo ou pelo GitHub Pages).<br>O multiplayer usa conexão direta (PeerJS), que às vezes falha no 4G, e a partida rápida não funciona.<br>Rode <b>start.bat</b> (Windows) ou <b>start.sh</b> (Linux) e abra pelo endereço que aparecer.`;
+  }
+  const q = $('bQuick');
+  if (q) { q.disabled = !RELAY; q.textContent = RELAY ? '⚡ PARTIDA RÁPIDA' : '⚡ PARTIDA RÁPIDA (precisa do servidor)'; }
+}
+
+/* ---------- aba Personagens: fichas dos heróis, inimigos, armas e waves ---------- */
+const codexCanvas = [];
+function firstWaveOf(type) {
+  if (type === 3) return WAVE_COUNT;
+  for (let i = 0; i < WAVES.length; i++) if ((WAVES[i].w[type] || 0) > 0) return i + 1;
+  return WAVE_COUNT;
+}
+function buildCodex() {
+  codexCanvas.length = 0;
+  const bar = (n, v, red) => `<div class="stat"><span>${n}</span><div class="bar${red ? ' red' : ''}"><i style="width:${clamp(v, 0, 1) * 100}%"></i></div></div>`;
+  const pic = (kind, i, tag) => {
+    const id = 'cx' + kind + i;
+    codexCanvas.push({ id, kind, i });
+    return `<div class="pic"><canvas id="${id}" width="54" height="60"></canvas><div class="tag">${tag}</div></div>`;
+  };
+
+  // heróis
+  $('codexHeroes').innerHTML = CHARS.map((c, i) => `
+    <div class="fich">
+      ${pic('H', i, c.role)}
+      <div class="inf">
+        <h3>${c.name} <em>— ${c.role}</em></h3>
+        ❤ Vida ${c.hp} · 👟 Velocidade ${c.spd} · 🛡 Armadura ${Math.round(c.armor * 100)}%<br>
+        ⚔ Armas: ${c.weapons.map(w => WEAPONS[w].name).join(' + ')}<br>
+        💊 Kits: ${c.med} · 💣 Granadas: ${c.gren}<br>
+        ⭐ <b style="color:#ffe066">${c.ability}</b> (recarga ${c.abCd}s): ${c.abDesc}<br>
+        🎯 ${c.spec}
+        ${bar('Vida', c.stats[0])}${bar('Velocidade', c.stats[1])}${bar('Dano', c.stats[2])}
+      </div>
+    </div>`).join('');
+
+  // inimigos
+  $('codexZombies').innerHTML = ZTYPES.map((z, i) => {
+    const boss = i === 3, wv = firstWaveOf(i);
+    return `
+    <div class="fich${boss ? ' boss' : ''}">
+      ${pic('Z', i, boss ? 'CHEFÃO' : 'inimigo')}
+      <div class="inf">
+        <h3>${boss ? '☠ ' : ''}${z.name}</h3>
+        ❤ Vida ${z.hp} · 👟 Velocidade ${z.spd} · 💥 Dano ${z.dmg} · 📏 Tamanho ${z.scale}x<br>
+        🌊 Aparece a partir da <b>wave ${wv}</b>${boss ? ' (uma só, no final)' : ''}<br>
+        ${i === 0 ? 'O zumbi comum: devagar, mas vem em grande quantidade.' : ''}
+        ${i === 1 ? 'Corre atrás de você. Pouca vida: morre rápido, mas chega perto.' : ''}
+        ${i === 2 ? 'Lento e pesado. Aguenta muito tiro e bate muito forte.' : ''}
+        ${boss ? 'Gigante com mais de 3000 de vida. Use granadas, torreta e o time inteiro.' : ''}
+        ${bar('Vida', Math.min(1, z.hp / 400), true)}${bar('Velocidade', z.spd / 100, true)}${bar('Dano', z.dmg / 36, true)}
+      </div>
+    </div>`;
+  }).join('');
+
+  // armas
+  $('codexWeapons').innerHTML = Object.keys(WEAPONS).map(k => {
+    const w = WEAPONS[k], gun = w.type === 'gun';
+    const extra = [w.pellets ? w.pellets + ' bolinhas por tiro' : '', w.pierce ? 'atravessa ' + w.pierce : '', w.kb ? 'empurra' : ''].filter(Boolean).join(' · ');
+    const quem = CHARS.filter(c => c.weapons.includes(k)).map(c => c.name).join(', ');
+    return `<div class="fich"><div class="inf">
+      <h3>${gun ? '🔫' : '🗡'} ${w.name} <em>— ${gun ? 'tiro' : 'corpo a corpo'}</em></h3>
+      💥 Dano ${w.dmg} · ⏱ ${(1 / w.cd).toFixed(1)} golpes/s${gun ? ` · 🎯 Alcance ${w.range}` : ` · 🎯 Alcance ${w.range}`}<br>
+      ${gun ? `🔁 Pente ${w.mag} · Reserva ${w.reserve === Infinity ? '∞' : w.reserve} · Recarga ${w.reload}s<br>` : ''}
+      ${extra ? extra + '<br>' : ''}👤 Usada por: ${quem || '—'}
+    </div></div>`;
+  }).join('');
+
+  // waves
+  $('codexWaves').innerHTML = WAVES.map((w, i) => {
+    const a = i * WAVE_TIME, b = (i + 1) * WAVE_TIME;
+    const tipos = w.w.map((p, t) => p > 0 ? ZTYPES[t].name + ' ' + Math.round(p * 100) + '%' : '').filter(Boolean).join(' · ');
+    return `<div class="wv w${i + 1}"><b>W${i + 1}</b><div>
+      ${fmtTime(a)} → ${fmtTime(b)} · <b>${w.name}</b><br>
+      ${w.desc}<br>
+      🧟 ${tipos}<br>
+      🌊 Entram ${w.burst} de uma vez no começo da wave · depois 1 a cada ${w.interval.toFixed(1)}s<br>
+      ❤ Zumbis com ${Math.round(w.hpm * 100)}% de vida${w.boss ? '<br>☠ <b style="color:#ff8080">A Abominação entra nesta wave</b>' : ''}
+    </div></div>`;
+  }).join('');
+
+  drawCodexSprites();
+}
+function drawCodexSprites() {
+  for (const c of codexCanvas) {
+    const cv = $(c.id); if (!cv) continue;
+    const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, cv.width, cv.height);
+    const sheet = c.kind === 'H' ? SHEETS[CHARS[c.i].key] : (ZSHEETS[c.i] && ZSHEETS[c.i][0]);
+    if (!sheet) continue;
+    g.drawImage(sheet, 0, 0, 36, 40, 0, 0, 54, 60);
+  }
 }
 function goFull() {
   const el = document.documentElement;

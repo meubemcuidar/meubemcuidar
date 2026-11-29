@@ -1,0 +1,15 @@
+{
+  "name": "Zumbi Quest",
+  "short_name": "Zumbi Quest",
+  "description": "Sobreviva a 5 waves de zumbis em 5 minutos, solo com bots ou online com até 5 jogadores.",
+  "lang": "pt-BR",
+  "start_url": ".",
+  "scope": ".",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b0f24",
+  "theme_color": "#101a4a",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
